@@ -21,7 +21,10 @@ export const sfx=(()=>{
     let n=s;if(freq){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=freq;n=s.connect(f)}n.connect(g).connect(master);s.start()}
   const to=(p,v,t=.08)=>p.setTargetAtTime(v,ac.currentTime,t);
   function beep(f,dur,vol=.08){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=vol*.6;o.connect(g).connect(master);o.start();o.stop(ac.currentTime+dur)}
-  function speak(k){const d=buf['v_'+k];if(!d)return;const s=ac.createBufferSource();s.buffer=d;s.connect(radioBus);s.start();voice=s}
+  /* a call, with the callsign (a decoded clip) said just before it */
+  function speak(k,cs){const d=buf['v_'+k],L=[];if(!d)return;let t=ac.currentTime+.01;for(const b of[cs,d]){if(!b)continue;const s=ac.createBufferSource();s.buffer=b;s.connect(radioBus);s.start(t);t+=b.duration-.03;L.push(s)}voice={stop(){for(const s of L)try{s.stop()}catch(e){}}}}
+  /* callsign clips are decoded once and kept */
+  const clips=new Map();function clip(id,mp3){let c=clips.get(id);if(!c&&ac){c={buf:null};clips.set(id,c);ac.decodeAudioData(b64(mp3)).then(d=>c.buf=d).catch(()=>{})}return c?.buf||null}
   /* diesel engine for the drivable cars: two firing-order oscillators through a filter, with a little intake noise */
   let eng=null;function car(rev,load){if(!ac||ac.state!=='running')return;if(!eng){const f=ac.createBiquadFilter(),g=ac.createGain(),o=[[ 'sawtooth',1,.5],['square',.5,.35],['sawtooth',2.02,.14]].map(([t,k,v])=>{const s=ac.createOscillator(),a=ac.createGain();s.type=t;a.gain.value=v;s.connect(a).connect(f);s.start();return{s,k}});f.type='lowpass';f.Q.value=1.2;g.gain.value=0;f.connect(g).connect(master);eng={f,g,o}}
     const hz=30+rev*92;for(const{s,k}of eng.o)to(s.frequency,hz*k*(1+Math.random()*.012),.06);to(eng.f.frequency,220+rev*900+load*500,.08);to(eng.g.gain,rev<0?0:.09+load*.09+rev*.04,.1)}
@@ -32,7 +35,7 @@ export const sfx=(()=>{
   return{init,beep,car,rotor,voices(v){talk=v;loadVoices()},
     music(level,talking){if(!mus||ac.state!=='running')return;mus.set(level);mus.duck(talking);mus.tick()},musicOn(v){musOn=v;mus&&mus.enable(v)},sting(k){mus&&ac.state==='running'&&mus.sting(k)},
     /* one radio call now; the game keeps the queue and the subtitles */
-    speak(k){if(ac){try{voice&&voice.stop()}catch(e){}speak(k)}},
+    speak(k,cs){if(ac){try{voice&&voice.stop()}catch(e){}speak(k,cs)}},clip,
     hush(){try{voice&&voice.stop()}catch(e){}voice=null},
     gun(rate=.07){if(!ac)return;gunUntil=ac.currentTime+Math.max(rate,.06)+.05;const l=loops.vulcan;if(l){l.s.playbackRate.value=rate<.05?.85:rate>.09?.8:1;to(l.g.gain,.85,.008);gunOn=true}},
     /* call every frame: lets the cannon stop */

@@ -382,6 +382,20 @@ const D={"طور الأدمن":["admin mode","modo admin"],"كل الطيارا�
 "ما في اتصال، جرّب كمان مرة":["No connection, try again", "Sin conexión, inténtalo otra vez"],
 "ما في حساب بهالكود":["No account has this code", "Ninguna cuenta tiene este código"],
 "هاد الكود هو حسابك: اللي معه الكود بيقدر يفتحه، فلا تعطيه لحدا. احفظه عندك، واكتبه على أي تلفون ثاني عشان ترجع توكناتك وطياراتك.":["This code is your account: anyone who has it can open it, so do not share it. Keep it, and type it on another phone to get your tokens and aircraft back.", "Este código es tu cuenta: quien lo tenga puede abrirla, no lo compartas. Guárdalo y escríbelo en otro móvil para recuperar tus fichas y aviones."],
+"نزّلها تطبيق":["Install the app", "Instalar la app"],
+"📲 نزّلها تطبيق":["📲 Install as an app", "📲 Instalar como app"],
+"فهمت":["Got it", "Entendido"],
+"اكبس زر المشاركة تبع المتصفح (مربع فيه سهم لفوق). إذا ما شفته، اكبس النقاط الثلاث أول":["Tap the browser's share button (a square with an arrow up). If you do not see it, tap the three dots first", "Pulsa el botón compartir del navegador (cuadrado con flecha). Si no lo ves, pulsa antes los tres puntos"],
+"اختار «إضافة إلى الشاشة الرئيسية»، وبعدها «إضافة»":["Choose «Add to Home Screen», then «Add»", "Elige «Añadir a pantalla de inicio» y luego «Añadir»"],
+"افتح اللعبة من الأيقونة، واكبس «رجّع حسابي». كود حسابك نسخناه إلك":["Open the game from its icon and tap «Restore my account». Your account code has been copied", "Abre el juego desde el icono y pulsa «Recuperar mi cuenta». Tu código ya está copiado"],
+"افتح اللعبة من الأيقونة، واكتب كود حسابك من الإعدادات":["Open the game from its icon and type your account code in Settings", "Abre el juego desde el icono y escribe tu código en Ajustes"],
+"افتح قائمة المتصفح (النقاط الثلاث)":["Open the browser menu (three dots)", "Abre el menú del navegador (tres puntos)"],
+"اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»":["Choose «Install app» or «Add to Home screen»", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio»"],
+"أهلاً بصقور الحرب":["Welcome to War Falcons", "Bienvenido a Halcones de Guerra"],
+"إذا إلك حساب من المتصفح، رجّعه هسه عشان توكناتك وطياراتك":["If you have an account from the browser, restore it now to get your tokens and aircraft", "Si tienes una cuenta del navegador, recupérala ahora con tus fichas y aviones"],
+"رجع حسابك":["Your account is back", "Tu cuenta ha vuelto"],
+"أنا جديد، ابدأ":["I am new, start", "Soy nuevo, empezar"],
+"إنت":["You", "Tú"],
 "تمويه رقمي أزرق":["Blue digital camo","Camuflaje digital azul"]};
 export const LANGS={ar:'العربية',en:'English',es:'Español'};
 let lang='ar',ix=0;const memo=new Map(),AR=/[\u0621-\u0652]/,L='[\\u0621-\\u0652]';

@@ -1,7 +1,7 @@
 /* A pilot's account without sign-up. The device makes a 16-character code the first time; the server keeps the progress under a hash of it.
    The same code typed on another phone brings the account there. Two devices in use at once are merged: what each earned since its last save is added up. */
 const KEY='falcon-acct',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',LISTS=['owned','aaOwned','heliOwned'],PICKS=['plane','liv','aaSys','heli','carColor','nick'];
-export const acct={on:false,code:'',state:'off',since:0};
+export const acct={on:false,code:'',state:'off',since:0,fresh:false};
 let cfg=null,S=null,after=()=>{},rev=0,base={tokens:0,xp:0},timer=0,busy=false,dirty=false;
 const int=v=>Number.isFinite(v)?Math.max(0,Math.min(1e7,Math.round(v))):0;
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({code:acct.code,rev,base}))}catch(e){}};
@@ -19,7 +19,7 @@ export const touchAcct=()=>{if(!acct.on)return;dirty=true;if(!timer&&!busy)timer
 export const tidyCode=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/0/g,'O').replace(/1/g,'I').replace(/[IO]/g,c=>c==='O'?'Q':'L');
 export const showCode=()=>acct.code.replace(/(.{4})(?=.)/g,'$1-');
 export async function openAcct(c,save,fn){cfg=c;S=save;after=fn;let had=false;try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&/^[A-Z2-9]{16}$/.test(o.code)){acct.code=o.code;rev=o.rev|0;base={tokens:int(o.base?.tokens),xp:int(o.base?.xp)};had=true}}catch(e){}
-  if(!had)acct.code=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>ABC[b%32]).join('');acct.on=true;acct.state='wait';keep();
+  if(!had)acct.code=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>ABC[b%32]).join('');acct.on=true;acct.fresh=!had;acct.state='wait';keep();
   if(had)try{const r=await rpc('falcon_load',{p_code:acct.code});if(r&&r.rev!==rev){merge(r.data);rev=r.rev;after()}}catch(e){}
   push();globalThis.addEventListener('pagehide',()=>{if(dirty){busy=false;push({keepalive:true})}});globalThis.addEventListener('online',()=>{if(dirty)push()})}
 /* bring an account here by its code */

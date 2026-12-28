@@ -1,0 +1,8 @@
+/* keeps the whole game on the phone: the code of one version is stored together, pictures and voice packs as they are used */
+const V='3708492ec1',CORE=["./index.html", "./manifest.webmanifest", "./acct.js", "./airport.js", "./audio.js", "./callsigns.js", "./carrier.js", "./cars.js", "./clipmap.js", "./cockpit.js", "./core.js", "./f16sounds.js", "./game.js", "./gfx.js", "./grass.js", "./helis.js", "./i18n.js", "./jets.js", "./models.js", "./music.js", "./net.js", "./nyc.js", "./rt.js", "./sand.js", "./sounds.js", "./three.module.js", "./trees.js", "./turret.js", "./voices.js", "./voices_en.js", "./voices_es.js", "./wfc.js", "./wind.js", "./world.js"],A='falcons-'+V,B='falcons-media-52d788dbdf';
+self.addEventListener('install',e=>e.waitUntil(caches.open(A).then(async c=>{await Promise.all(CORE.map(async u=>{const r=await fetch(u,{cache:'reload'});if(!r.ok)throw new Error(u);await c.put(u,r)}))}).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('falcons-')&&n!==A&&n!==B).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
+  if(r.mode==='navigate'&&u.origin===location.origin){e.respondWith(caches.open(A).then(c=>c.match('./index.html')).then(m=>m||fetch(r)));return}
+  if(u.origin===location.origin&&/\.(js|webmanifest)$/.test(u.pathname)){e.respondWith(caches.open(A).then(c=>c.match(r.url,{ignoreSearch:true})).then(m=>m||fetch(r)));return}
+  if(u.origin===location.origin&&/\/(img|cs)\//.test(u.pathname))e.respondWith(caches.open(B).then(async c=>{const m=await c.match(r.url);if(m)return m;const f=await fetch(r);if(f.ok)c.put(r.url,f.clone());return f}))});

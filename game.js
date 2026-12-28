@@ -18,6 +18,7 @@ import {HELIS,buildHeli,spinHeli,HS} from './helis.js';
 import {buildFleet} from './cars.js';
 import {MODES,net,num,cleanName,connect,rooms,online as here,newId,enter,leave,SITE,quick,inviteLink,readInvite} from './net.js';
 import {acct,touchAcct,openAcct,useCode,showCode} from './acct.js';
+import {callsign,loadPack} from './callsigns.js';
 
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
 /* soft shadows with contact hardening (PCSS): sharp where a caster touches, softer with distance */
@@ -39,7 +40,7 @@ try{Object.assign(S,JSON.parse(localStorage.getItem('horizon-save')||'{}'));S.be
 if(!PLANES[S.plane])S.plane='falcon';if(!LIVERIES[S.liv])S.liv='jo';if(!MAPS[S.map])S.map='islands';if(!HELIS_OK.includes(S.heli))S.heli='apache';if(S.role==='pilot'&&S.mission==='convoy')S.map='city';
 /* radio calls exist in all three languages; the other two are fetched when chosen */
 let VOICES=VOICES_AR;
-async function useLang(l){S.lang=l;setLang(l);let v=VOICES_AR;if(l!=='ar')try{v=(await import(`./voices_${l}.js`)).VOICES}catch(e){}if(S.lang===l){VOICES=v;sfx.voices(v)}}
+async function useLang(l){S.lang=l;setLang(l);let v=VOICES_AR;if(l!=='ar')try{v=(await import(`./voices_${l}.js`)).VOICES}catch(e){}if(S.lang===l){VOICES=v;sfx.voices(v);loadPack(l,'x')}}
 const save=()=>{try{localStorage.setItem('horizon-save',JSON.stringify(S))}catch(e){}touchAcct()};
 
 const MISSIONS={
@@ -80,15 +81,26 @@ const player={obj:null,vel:V(),speed:0,hp:100,gunCd:0,misCd:0,flareCd:0,missiles
 /* ── radio: tower clearance and the other pilots ── */
 const RADIO_WHO={convoy:'الموكب',atc:'برج المراقبة',two:'صقر اثنين',three:'صقر ثلاثة',cargo:'طيارة النقل'};
 const radioSaid={};let radioQ=[],radioT=0,radioGap=0,cleared=false,asked=false;
-/* cd: seconds before the same call may repeat; urgent calls cut in */
-function radio(k,cd=25,urgent=false){const v=VOICES[k];if(!v||(radioSaid[k]!==undefined&&simT-radioSaid[k]<cd))return;radioSaid[k]=simT;
-  if(urgent){radioQ=[k];radioT=0;radioGap=0;sfx.hush()}else if(radioQ.length<2)radioQ.push(k)}
+/* cd: seconds before the same call may repeat; urgent calls cut in. mate: the real pilot who is calling, in an online match */
+function radio(k,cd=25,urgent=false,mate=null){const v=VOICES[k],id=mate?k+mate.peer:k;if(!v||(radioSaid[id]!==undefined&&simT-radioSaid[id]<cd))return;radioSaid[id]=simT;const c={k,mate};
+  if(urgent){radioQ=[c];radioT=0;radioGap=0;sfx.hush()}else if(radioQ.length<2)radioQ.push(c)}
+/* the clip that says a pilot's name in a caller's voice: fetched ahead of need, plain «يا صقر» until it is here */
+function csClip(name,who){const c=callsign(name,S.lang),ask=q=>{const d=loadPack(S.lang,q.pack).data?.[q.key]?.[who];return d&&{dur:d[0],buf:sfx.clip(S.lang+q.key+who,d[1])}},r=ask(c);return r?.buf?r:ask({key:'x',pack:'x'})||r||null}
+const csReady=name=>{const c=callsign(name,S.lang),go=()=>{for(const w of['atc','two','three'])csClip(name,w)};loadPack(S.lang,'x').wait.then(go);loadPack(S.lang,c.pack).wait.then(go)};
+/* is the right clip there yet? (a first call waits for it a moment) */
+const csThere=(name,who)=>{const c=callsign(name,S.lang),d=loadPack(S.lang,c.pack).data?.[c.key]?.[who];return !!d&&!!sfx.clip(S.lang+c.key+who,d[1])};
 function radioStep(dt){
   if(radioT>0){radioT-=dt;if(radioT<=0){$('radio').hidden=true;radioGap=.7}return}
   if(radioGap>0){radioGap-=dt;return}
-  const k=radioQ.shift();if(!k)return;const v=VOICES[k];radioT=v.dur;sfx.speak(k);$('radio').hidden=false;$('radio').innerHTML=`<b>📻 ${(k==='request'?'إنت (صقر واحد)':RADIO_WHO[v.who])}</b> ${v.text}`}
+  const c=radioQ[0];if(!c)return;const v=VOICES[c.k],name=v.cs===1?nick():v.cs===2?c.mate?.name:'';if(name&&!csThere(name,v.who)&&(c.w=(c.w||0)+dt)<1.2)return;radioQ.shift();const clip=name?csClip(name,v.who):null;radioT=v.dur+(clip?.buf?clip.dur:0);sfx.speak(c.k,clip?.buf);
+  const R=$('radio'),b=el('b'),who=el('span'),own=(n,t)=>{n.textContent=t;if(callsign(t,'ar').num===undefined)n.dataset.keep=''};R.hidden=false;R.textContent='';b.append('📻 ',who);if(c.mate&&v.cs!==2)own(who,c.mate.name);else who.textContent=c.mate?RADIO_WHO.atc:c.k==='request'?'إنت':RADIO_WHO[v.who];
+  if(c.mate&&v.cs===2&&v.who!=='atc')own(who,c.mate.name);R.append(b,' ');if(name){const n=el('span');own(n,name);R.append(n,S.lang==='ar'?'، ':', ')}R.append(document.createTextNode(v.text))}
 function radioReset(){radioQ=[];radioT=0;radioGap=0;simT=0;for(const k in radioSaid)delete radioSaid[k];sfx.hush();$('radio').hidden=true}
 let simT=0,chatterT=12,escHp=700;
+const ON={two:{missile:'missile',six:'six',splash:'splash',bravo:'on2_bravo',help:'on2_help',cover:'on2_cover'},three:{missile:'on3_missile',six:'on3_six',splash:'on3_splash',bravo:'bravo',help:'on3_help',cover:'on3_cover'},atc:{missile:'ona_missile',six:'ona_six',splash:'ona_splash',bravo:'ona_bravo',down:'ona_down'}};
+const voiceOf=m=>m.peer.charCodeAt(0)%2?'three':'two';
+function call(t,cd,urgent,mate){const m=mate||(online&&t!=='down'?[...online.R.values()].filter(e=>e.up&&!e.foe).sort((a,b)=>a.obj.position.distanceToSquared(player.obj.position)-b.obj.position.distanceToSquared(player.obj.position))[0]:null);
+  if(!online){radio(t,cd,urgent);return}if(radioSaid['on_'+t]!==undefined&&simT-radioSaid['on_'+t]<cd)return;radioSaid['on_'+t]=simT;radio(ON[t==='down'||!m?'atc':voiceOf(m)][t],0,urgent,m)}
 function chatter(dt){
   simT+=dt;radioStep(dt);
   if(state!=='play'||turret)return;
@@ -100,10 +112,11 @@ function chatter(dt){
   if(!player.gearDown&&agl<130&&player.vel.y<-28){if(!(simT-radioSaid.pull<3)){radioSaid.pull=simT;sfx.pullup()}}
   if(player.hp<P.hp*.35){if(!(simT-radioSaid.warn<12)){radioSaid.warn=simT;sfx.warn();radio('hit',40)}}
   const inbound=missiles.some(m=>!m.friendly&&m.target===player);
-  if(inbound){if(!(simT-radioSaid.rwr<1.1)){radioSaid.rwr=simT;sfx.rwr()}radio('missile',18,true)}
+  if(inbound){if(!(simT-radioSaid.rwr<1.1)){radioSaid.rwr=simT;sfx.rwr()}call('missile',18,true)}
   if(enemies.some(e=>e.type==='fighter'))radio('bandits',1e9);
-  if(enemies.some(e=>{if(e.type!=='fighter')return false;const to=e.obj.position.clone().sub(p),d=to.length();return d<550&&to.dot(fwd(player.obj))<-d*.5}))radio('six',20);
+  if(enemies.some(e=>{if(e.type!=='fighter')return false;const to=e.obj.position.clone().sub(p),d=to.length();return d<550&&to.dot(fwd(player.obj))<-d*.5}))call('six',20);
   if(escort){if(escort.hp<escHp-20){escHp=escort.hp;radio(escort.hp<300?'cargo2':'cargo',22)}}
+  if(online){for(const e of online.R.values())if(e.up&&!e.foe){if(e.h<.35&&!e.asked){e.asked=true;call('help',12,false,e)}else if(e.h>.7)e.asked=false;const n=e.M.length;if(n>(e.shots||0))call('cover',35,false,e);e.shots=n}return}
   chatterT-=dt;if(chatterT<=0&&enemies.length){chatterT=rnd(13,22);const pool=allies.length?['help1','help2','cover','attack','winchester']:['help1','help2'];radio(pool[(Math.random()*pool.length)|0],45)}}
 const base=()=>map.bases.find(b=>b.id===S.base)||map.bases[0];
 const fwd=o=>V(0,0,-1).applyQuaternion(o.quaternion);
@@ -295,7 +308,7 @@ function spawnMission(){
       const o=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:new THREE.Color(.3,2.5,1.4)}));o.position.set(x,y,z);o.lookAt(x+Math.sin(a),y,z+Math.cos(a));scene.add(o);rings.push(o)}}
 }
 function clearWorld(){closeStreets(0);if(convoy){scene.remove(convoy.f.G);for(const m of convoy.f.G.children){m.geometry.dispose();m.dispose()}convoy=null}rampT=-1;rampCd=0;wrecks=[];later.length=chunks.length=0;boomLight.intensity=0;mano=null;manCd=0;if(escort){scene.remove(escort.obj);escort=null}allies.forEach(a=>scene.remove(a.obj));allies=[];allyWait=[];enemies.forEach(e=>scene.remove(e.obj));missiles.forEach(m=>scene.remove(m.obj));rings.forEach(r=>scene.remove(r));enemies=[];missiles=[];bullets=[];flares=[];rings=[];respawns=[]}
-function startMission(){stopCine(false);timeK=1;clearWorld();score=kills=progress=earned=time=airTime=0;newSortie();lockT=0;lockTarget=null;hurt=0;makePlayer();state='play';spawnMission();havePrev=false;
+function startMission(){csReady(nick());stopCine(false);timeK=1;clearWorld();score=kills=progress=earned=time=airTime=0;newSortie();lockT=0;lockTarget=null;hurt=0;makePlayer();state='play';spawnMission();havePrev=false;
   if(turret?.car)say('العصا للسواقة، واسحب عاليمين أو من زر المدفع للتصويب',7);else if(aa())say('حرّك العصا للتصويب، والعدو جاي من قدام',5);else if(flying())say('العصا حركة، والذراع ارتفاع، واسحب عاليمين أو من زر المدفع للتصويب',8);else say('اطلب إذن الإقلاع من برج '+base().name,60)}
 function respawn(){stopCine(false);timeK=1;mano=null;manCd=0;newSortie();missiles.forEach(m=>scene.remove(m.obj));missiles=[];bullets=[];flares=[];lockTarget=null;hurt=0;airTime=0;makePlayer();state='play';havePrev=false;allies.forEach(a=>scene.remove(a.obj));allies=[];if(flying()&&convoy){const[x,z,h]=onRoute(Math.max(4,convoy.s-VIP*GAP-105));player.obj.position.set(x,streets.y+62,z);aimYaw=h;aimPitch=-.12;player.phase='air';player.gearDown=false;setThrottle(.18);radioSaid.airborne=radioSaid.bandits=0;say('ارجع احمي الموكب!',2.5);return}say(aa()?'ارجع للمدفع!':'اضغط «إقلاع»',aa()?3:60)}
 
@@ -423,7 +436,7 @@ function clearInput(){input.x=input.y=0;input.gun=input.mis=input.flare=input.bo
 let netBusy=false,netNote='';const AIK=Object.keys(PLANES),r1=v=>Math.round(v*10)/10,r3=v=>Math.round(v*1000)/1000,clock=()=>performance.now()/1000,isKey=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(v);
 const nick=()=>cleanName(S.nick)||(S.nick='صقر '+(10+Math.random()*89|0));
 function netStart(info){online={id:info.id,mode:MODES[info.mode]?info.mode:'ffa',me:'',team:0,teamT:1.2,round:1,kills:0,deaths:0,D:[0,''],F:0,H:{},A:{},X:[],gotX:new Set(),R:new Map(),P:new Map(),feed:[],last:null,send:0,shield:4,j:Date.now(),host:false,aiN:0,aiT:3,regen:0,mid:0};
-  clearInput();$('hangar').hidden=true;$('pad').hidden=false;$('over').hidden=true;clearWorld();score=kills=progress=earned=time=0;newSortie();netSpawn();frameCamera();say(MODES[online.mode].desc,5)}
+  clearInput();csReady(nick());$('hangar').hidden=true;$('pad').hidden=false;$('over').hidden=true;clearWorld();score=kills=progress=earned=time=0;newSortie();netSpawn();frameCamera();say(MODES[online.mode].desc,5)}
 async function netJoin(info){if(netBusy||online||net.state!=='on')return;sfx.init();netBusy=true;netNote='';renderMenu();
   try{await enter({id:info.id,mode:info.mode,map:info.map,who:nick()},()=>{if(online){netNote='انقطع الاتصال بالغرفة';toHangar()}});
     if(!PLANES[S.plane]||!has(S.plane))S.plane='falcon';previewAA=previewHeli=null;
@@ -446,7 +459,7 @@ function netSpawn(){const O=online;stopCine(false);timeK=1;mano=null;manCd=0;hur
   O.shield=Math.max(O.shield,3);O.last=null;state='play';havePrev=false}
 const netFeed=t=>{online.feed.push({t,at:time});if(online.feed.length>4)online.feed.shift()};
 const nameOf=id=>id===online.me?nick():online.R.get(id)?.name||'';
-function credit(n,coins,xp){online.kills++;kills++;sortie.kills++;score+=100;reward(coins);say(`أسقطت ${n}! +${coins} توكن`,2);sfx.beep(1800,.12,.07);gainXP(xp);radio(Math.random()<.5?'splash':'bravo',15)}
+function credit(n,coins,xp){online.kills++;kills++;sortie.kills++;score+=100;reward(coins);say(`أسقطت ${n}! +${coins} توكن`,2);sfx.beep(1800,.12,.07);gainXP(xp);call(Math.random()<.5?'splash':'bravo',12)}
 function netDied(){const O=online,by=O.last&&time-O.last.t<12?O.last.by:'';O.deaths++;O.D=[O.deaths,by];O.last=null;deadT=3.2;netFeed(by?`${by==='ai'?'طيارة كمبيوتر':nameOf(by)} أسقط ${nick()}`:`${nick()} تحطّم`);say(by&&by!=='ai'?`${nameOf(by)} أسقطك`:'طيارتك سقطت',3);netSend()}
 /* damage to somebody else's aircraft is only reported; his page, or the host's for computer aircraft, takes it off */
 function strike(e,n,gun){const O=online;if(!O)return;if(e.puppet){O.A[e.nid]=r1((O.A[e.nid]||0)+n);return}if(e.shield||!e.up)return;O.H[e.peer]=r1((O.H[e.peer]||0)+n*(gun?.55:.9))}
@@ -466,11 +479,11 @@ function netPilot(peer,q){const O=online;let e=O.R.get(peer);const c=Array.isArr
   if(!e){e={net:true,peer,obj:null,type:'fighter',r:13,hp:999,vel:V(),C:course(),up:false,h:1,name:'',kills:0,deaths:0,team:0,round:1,hs:num(q.H?.[O.me],0,1e7),dn:num(q.d?.[0],0,1e6),fl:num(q.F,0,1e6),hx:{},M:[]};O.R.set(peer,e);netFeed(`${cleanName(q.n)||'لاعب'} دخل الغرفة`)}
   if(e.kind!==kind||e.liv!==liv){if(e.obj)scene.remove(e.obj);e.kind=kind;e.liv=liv;e.obj=buildJet(kind,liv);e.obj.userData.gear.visible=false;e.obj.visible=false;scene.add(e.obj);e.C.fresh=true}
   if(!report(e.C,q.p,0,num(q.w,0,1e12)/1000))return;
-  e.name=cleanName(q.n)||'لاعب';e.kills=num(q.k,0,9999)|0;e.team=q.t===1?1:0;e.round=num(q.r,1,9999,1)|0;e.h=num(q.h,0,100)/100;e.shield=q.s===2;e.away=!!q.z;e.j=num(q.j,0,1e15);e.f=num(q.f,0,3)|0;e.M=Array.isArray(q.M)?q.M.slice(0,5):[];e.E=Array.isArray(q.E)?q.E.slice(0,8):null;
+  {const n=cleanName(q.n)||'لاعب';if(n!==e.name){e.name=n;csReady(n)}}e.kills=num(q.k,0,9999)|0;e.team=q.t===1?1:0;e.round=num(q.r,1,9999,1)|0;e.h=num(q.h,0,100)/100;e.shield=q.s===2;e.away=!!q.z;e.j=num(q.j,0,1e15);e.f=num(q.f,0,3)|0;e.M=Array.isArray(q.M)?q.M.slice(0,5):[];e.E=Array.isArray(q.E)?q.E.slice(0,8):null;
   const up=q.s===1||q.s===2;if(e.up&&!up){if(!e.away){explode(e.obj.position,1.4);wrecks.push({p:e.obj.position.clone(),v:e.vel.clone().multiplyScalar(.65),life:14})}}if(up&&!e.up)e.C.fresh=true;e.up=up;
   /* what he has done to me */
   const h=num(q.H?.[O.me],0,1e7),hurt_=clamp(h-e.hs,0,160);e.hs=h;if(hurt_>0&&state==='play'&&O.shield<=0){O.last={by:O.mode==='coop'?'ai':peer,t:time};damage(hurt_)}
-  const dn=num(q.d?.[0],0,1e6),by=isKey(q.d?.[1])?q.d[1]:'';e.deaths=dn;if(dn>e.dn&&!first){if(by===O.me){netFeed(`${nick()} أسقط ${e.name}`);if(O.mode!=='coop')credit(e.name,3,15)}else netFeed(by&&nameOf(by)?`${nameOf(by)} أسقط ${e.name}`:`${e.name} تحطّم`)}e.dn=dn;
+  const dn=num(q.d?.[0],0,1e6),by=isKey(q.d?.[1])?q.d[1]:'';e.deaths=dn;if(dn>e.dn&&!first){if(!e.foe)call('down',10,false,e);if(by===O.me){netFeed(`${nick()} أسقط ${e.name}`);if(O.mode!=='coop')credit(e.name,3,15)}else netFeed(by&&nameOf(by)?`${nameOf(by)} أسقط ${e.name}`:`${e.name} تحطّم`)}e.dn=dn;
   const fl=num(q.F,0,1e6);if(fl>e.fl){for(let i=0;i<8;i++)emit(5,e.obj.position,V(rnd(-45,45),rnd(-35,5),rnd(20,70)).applyQuaternion(e.obj.quaternion).addScaledVector(e.vel,.5),2.5,3.5,1);for(const m of missiles)if((m.target===e||m.vic===e)&&!m.lost&&m.obj.position.distanceTo(e.obj.position)<1700&&Math.random()<.85){m.lost=true;m.bait=e.obj.position.clone().add(rv(160)).add(V(0,-140,0))}}e.fl=fl;
   if(O.mode==='coop'){if(O.host&&q.A&&typeof q.A==='object')for(const a of enemies.slice())if(a.nid&&!a.puppet){const v=num(q.A[a.nid],0,1e6),was=e.hx[a.nid]||0;if(v>was){e.hx[a.nid]=v;a.hp-=Math.min(v-was,90);if(a.hp<=0)aiDown(a,peer)}}
     if(Array.isArray(q.X))for(const x of q.X.slice(-10)){if(!Array.isArray(x)||!isKey(x[0])||O.gotX.has(x[0]))continue;O.gotX.add(x[0]);const a=O.P.get(x[0]);if(a){explode(a.obj.position,1.2);wrecks.push({p:a.obj.position.clone(),v:a.vel.clone().multiplyScalar(.65),life:14});dropPuppet(a)}if(!first&&x[1]===O.me)credit('طيارة',1,10)}}}
@@ -521,7 +534,7 @@ function netHUD(txt){const O=online,rows=[{n:nick(),k:O.kills,d:O.deaths,t:O.tea
   if(state==='dead')txt(`بترجع بعد ${Math.max(1,Math.ceil(deadT))}`,W/2,H/2,18,'#fff')}
 const netGo=()=>{const go=$('go'),r=invite||quick(MAPS);go.textContent=netBusy?'عم ندخل…':net.state!=='on'?'عم نتصل…':invite?'ادخل غرفة صاحبك':'العب أونلاين هسه';go.disabled=net.state!=='on'||netBusy;$('sum').textContent=r?`${MODES[r.mode].name} · ${MAPS[r.map].name}`:`${map.name} · ${PLANES[S.plane].name}`};
 /* the lobby tab */
-function netMenu(box,chips){const h=(t)=>el('h3','',t),st=el('p','help');st.style.marginTop='2px';st.id='netSt';box.append(st);
+function netMenu(box,chips){const h=(t)=>el('h3','',t),st=el('p','help');st.style.marginTop='2px';st.id='netSt';box.append(st);if(SITE&&!standalone())box.append(installBtn());
   const f=el('input');f.id='nick';f.maxLength=14;f.value=nick();f.autocomplete='off';f.enterKeyHint='done';f.setAttribute('aria-label',tr('اسمك باللعبة'));f.dataset.keep='';f.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')f.blur()};f.onkeyup=e=>e.stopPropagation();f.onchange=()=>{S.nick=cleanName(f.value);f.value=nick();save()};box.append(h('اسمك باللعبة'),f);
   box.append(h('الغرف المفتوحة'));const L=el('div');L.id='rooms';box.append(L);
   box.append(h('اعمل غرفة'));for(const[k,m]of Object.entries(MODES)){const c=card(m.name,m.desc,S.netMode===k,()=>{S.netMode=k;save();renderMenu()});shot(c,m.img);box.append(c)}
@@ -536,12 +549,27 @@ function netList(){const st=$('netSt'),L=$('rooms');if(!st||!L)return;st.textCon
 const netTab=()=>{const off=net.state==='none',b=document.querySelector('#tabs [data-tab="net"]');if(b)b.hidden=off;if(off&&tab==='net'&&state==='hangar')__game.tab('mission')};
 let netSig='';connect(()=>{netTab();if(state==='hangar'&&tab==='net'){const sig=net.state+here()+JSON.stringify(rooms(MAPS));if(sig===netSig&&$('rooms')?.childNodes.length)return;netSig=sig;netList();netGo()}});
 
+/* ── as an app on the phone ── Android offers its own install sheet; on an iPhone the way is Share → Add to Home Screen.
+   An iPhone gives the installed app a storage of its own, so the account code is copied first and the app asks for it when it opens. */
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;let installAsk=null;
+async function installApp(){if(installAsk){const e=installAsk;installAsk=null;e.prompt();try{await e.userChoice}catch(x){}if(state==='hangar')renderMenu();return}
+  let copied=false;try{await navigator.clipboard.writeText(showCode());copied=true}catch(e){}
+  overlay('نزّلها تطبيق','',[['فهمت',()=>{},true]]);const b=$('oMsg');b.textContent='';const ol=el('ol','steps');
+  for(const t of isIOS?['اكبس زر المشاركة تبع المتصفح (مربع فيه سهم لفوق). إذا ما شفته، اكبس النقاط الثلاث أول','اختار «إضافة إلى الشاشة الرئيسية»، وبعدها «إضافة»',copied?'افتح اللعبة من الأيقونة، واكبس «رجّع حسابي». كود حسابك نسخناه إلك':'افتح اللعبة من الأيقونة، واكتب كود حسابك من الإعدادات']:['افتح قائمة المتصفح (النقاط الثلاث)','اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'])ol.append(el('li','',t));b.append(ol)}
+const installBtn=()=>{const b=el('button','chip app','📲 نزّلها تطبيق');b.onclick=installApp;return b};
+/* first opening of the installed app on an iPhone */
+function welcomeApp(){overlay('أهلاً بصقور الحرب','إذا إلك حساب من المتصفح، رجّعه هسه عشان توكناتك وطياراتك',[['رجّع حسابي',async()=>{let r='short';try{r=await useCode(await navigator.clipboard.readText())}catch(e){}if(r==='ok'){say('رجع حسابك',2);return}tab='set';renderMenu();$('ain')?.scrollIntoView({block:'center'})},true],['أنا جديد، ابدأ',()=>{}]])}
+if(SITE){addEventListener('beforeinstallprompt',e=>{e.preventDefault();installAsk=e;if(state==='hangar'&&tab==='net')renderMenu()});addEventListener('appinstalled',()=>{installAsk=null;if(state==='hangar')renderMenu()});
+  /* the files are kept on the phone; a new version is fetched quietly and swapped in from the hangar, never mid-flight */
+  if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('./sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});let due=false;const swap=()=>{if(due&&state==='hangar'&&!document.activeElement?.matches?.('input'))location.reload()};navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;due=true;swap();setInterval(swap,3000)})}}
+
 /* the account panel: who you are, the code that is the account, and a way in for a code from another phone */
 function acctPanel(box){const p=el('p','help'),c=el('p','help'),n=el('b');box.append(el('h3','','حسابك'));p.style.marginTop='2px';n.dataset.keep='';n.textContent=nick();p.append(n,document.createTextNode(` · ${S.tokens} ◉ · `+(acct.state==='ok'?'محفوظ':'بينحفظ أول ما يرجع النت')));
   c.dataset.keep='';c.id='acode';c.textContent=showCode();const cp=el('button','chip','انسخ كود حسابك');cp.onclick=async()=>{try{await navigator.clipboard.writeText(showCode());cp.textContent='انتسخ ✓'}catch(e){prompt(tr('انسخ كود حسابك'),showCode())}};
   const f=el('input');f.id='ain';f.maxLength=24;f.autocomplete='off';f.autocapitalize='characters';f.spellcheck=false;f.placeholder='XXXX-XXXX-XXXX-XXXX';f.dir='ltr';f.setAttribute('aria-label',tr('كود حساب ثاني'));f.onkeydown=e=>e.stopPropagation();f.onkeyup=e=>e.stopPropagation();
   const b=el('button','chip','رجّع حسابي'),m=el('p','help');b.onclick=async()=>{b.disabled=true;const r=await useCode(f.value);b.disabled=false;if(r==='ok'){renderMenu();return}m.textContent={short:'الكود لازم يكون 16 حرف ورقم',same:'هاد هو حسابك الحالي',net:'ما في اتصال، جرّب كمان مرة',none:'ما في حساب بهالكود'}[r]};
-  box.append(p,c,cp,el('p','help','هاد الكود هو حسابك: اللي معه الكود بيقدر يفتحه، فلا تعطيه لحدا. احفظه عندك، واكتبه على أي تلفون ثاني عشان ترجع توكناتك وطياراتك.'),f,b,m)}
+  if(!standalone())box.append(installBtn());box.append(p,c,cp,el('p','help','هاد الكود هو حسابك: اللي معه الكود بيقدر يفتحه، فلا تعطيه لحدا. احفظه عندك، واكتبه على أي تلفون ثاني عشان ترجع توكناتك وطياراتك.'),f,b,m)}
 if(SITE){openAcct(SITE,S,()=>{for(const k of['owned','aaOwned','heliOwned'])S[k]=S[k].filter(x=>k==='owned'?PLANES[x]:k==='aaOwned'?AA_SYSTEMS[x]:HELIS[x]);if(!S.owned.length)S.owned=['falcon'];if(!S.aaOwned.length)S.aaOwned=['mobile'];if(!S.heliOwned.length)S.heliOwned=['apache'];
   if(!PLANES[S.plane]||!has(S.plane))S.plane='falcon';if(!LIVERIES[S.liv])S.liv='jo';if(!hasAA(S.aaSys))S.aaSys='mobile';if(!hasHeli(S.heli))S.heli='apache';S.nick=cleanName(S.nick);try{localStorage.setItem('horizon-save',JSON.stringify(S))}catch(e){}if(state==='hangar'){previewPlane=S.plane;makePlayer();havePrev=false;renderMenu()}})}
 
@@ -1130,5 +1158,6 @@ setTimeout(async()=>{
   cloudMat.uniforms.tNoise.value=noise3D();
   setMap(S.map);makePlayer();applyQuality();applyTime();updateTerrain(player.obj.position,1e9,Q);renderMenu();$('boot').hidden=true;
   window.__game={get online(){return online},net,netJoin,netCreate,netHud:()=>drawHUD(),get convoy(){return convoy},get heli(){return heli},car,aim(y,p){aimYaw=y;aimPitch=p;car.aimT=0},useLang,missing,applyTime,startMove,get man(){return mano},look,clip,grass,get cine(){return cine},get timeK(){return timeK},get mano(){return mano},stopCine,kill,finish,explode,get cleared(){return cleared},setThrottle:v=>setThrottle(v),toggleGear,get escort(){return escort},h:(x,z)=>groundAt(x,z),trees:allTrees,set noDraw(v){noDraw=v},wind,player,sand,get wrecks(){return wrecks},get allies(){return allies},get turret(){return turret},get bullets(){return bullets},toggleView,step,start,startMission,stop(){running=false},input,keys,S,setMap,park,renderMenu,kill,applyTime,makePlayer,toHangar,get s(){return{state,enemies,player,score,missiles,progress,earned,airTime,rings}},tab(t){tab=t;renderMenu()}};
+  if(SITE&&acct.fresh&&isIOS&&standalone())welcomeApp();
   requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop)});
 },80);

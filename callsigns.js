@@ -1,0 +1,14 @@
+/* What the radio calls a pilot. «صقر 43» is spoken as a number and common first names by name, each from its own short clip in the
+   voice of whoever is calling; any other name is shown in the subtitle and spoken as plain «يا صقر». Clips come in small packs, fetched when needed. */
+export const NAMES='محمد أحمد محمود حمزة عمر علي حسن حسين خالد يوسف إبراهيم عبدالله عبدالرحمن زيد يزن ليث كريم سيف راشد فيصل طارق سامر سامي رامي عامر عمار أنس إياد إسلام مصطفى بلال معاذ قيس غيث هاشم حسام باسل وليد ماهر نادر مراد مالك جاد آدم نوح ريان تيم عون صخر فارس فهد سلطان سعد سعيد ناصر جهاد مجد مؤمن أمير عدي لؤي مهند رعد سند تامر هيثم زياد كمال جمال صالح موسى عيسى داود سليمان يحيى عبود حمودة أيهم أوس براء سارة مريم نور ليان جنى تالا ملك رهف دانا رنا هبة لين سلمى فرح'.split(' ');
+const LATIN={محمد:'mohammad mohammed muhammad mohamed',أحمد:'ahmad ahmed',محمود:'mahmoud',حمزة:'hamza hamzah',عمر:'omar',علي:'ali',حسن:'hasan hassan',حسين:'hussein hussain',خالد:'khaled khalid',يوسف:'yousef yusuf youssef',إبراهيم:'ibrahim',عبدالله:'abdullah abdallah',عبدالرحمن:'abdelrahman abdulrahman',زيد:'zaid zayd',يزن:'yazan',ليث:'laith',كريم:'kareem karim',سيف:'saif',راشد:'rashed rashid',فيصل:'faisal',طارق:'tariq tareq',سامر:'samer',سامي:'sami',رامي:'rami',عامر:'amer',عمار:'ammar',أنس:'anas',إياد:'iyad eyad',مصطفى:'mustafa',بلال:'bilal',معاذ:'moath muath',قيس:'qais',هاشم:'hashem',حسام:'hussam',وليد:'waleed',مالك:'malik malek',جاد:'jad',آدم:'adam',نوح:'nooh noah',ريان:'rayan',تيم:'taim',فارس:'fares faris',فهد:'fahad',سلطان:'sultan',سعد:'saad',ناصر:'nasser',أمير:'ameer amir',عدي:'odai uday',مهند:'mohannad',هيثم:'haitham',زياد:'ziad',جمال:'jamal',موسى:'mousa musa',يحيى:'yahya',سارة:'sara sarah',مريم:'mariam maryam',نور:'noor nour',دانا:'dana',رنا:'rana',لين:'leen',سلمى:'salma',فرح:'farah'};
+const norm=s=>s.toLowerCase().replace(/[\u064b-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/[^a-z\u0621-\u064a]/g,'');
+const index=new Map();NAMES.forEach((n,i)=>{index.set(norm(n),i);for(const l of(LATIN[n]||'').split(' '))if(l)index.set(l,i)});
+const west=s=>s.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
+/* → {key, pack} for a nickname; key 'x' is the plain call */
+export function callsign(name,lang){const s=west(String(name||'')).trim(),m=/^(?:صقر|falcon|halc[oó]n)\s*(\d{1,2})$/i.exec(s);if(m&&+m[1])return{key:String(+m[1]),pack:'n'+(m[1]/10|0),num:+m[1]};
+  if(lang==='ar'){const w=s.split(/[\s_\-.]+/);for(const t of[s,w[0],w[0]+(w[1]||'')]){const i=index.get(norm(t));if(i!==undefined)return{key:NAMES[i],pack:'a'+(i/12|0)}}}
+  return{key:'x',pack:'x'}}
+/* packs: file → {key:{voice:[seconds, mp3]}} */
+const packs=new Map();
+export function loadPack(lang,pack){const f=lang+'/'+pack;let p=packs.get(f);if(!p){p={data:null};packs.set(f,p);p.wait=fetch(`./cs/${f}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>p.data=d).catch(()=>{packs.delete(f)})}return p}
