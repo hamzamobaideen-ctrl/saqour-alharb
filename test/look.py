@@ -1,0 +1,10 @@
+"""what the 3D picture looks like on the emulator, and what the page complains about"""
+import re,sys,time
+src=open('test/emu.py').read();exec(src[:src.index("print('webview'")])
+print('packages',[l for l in sh('shell','pm','list','packages').split() if 'chrome' in l or 'webview' in l]);print(sh('install','-r',APK,t=300).strip())
+sh('shell','wm','size','540x1200');sh('shell','wm','density','210');sh('shell','settings','put','secure','immersive_mode_confirmations','confirmed');time.sleep(3);sh('logcat','-c')
+p=launch();p.until(READY);p.until("!!window.__game");p.ev("(()=>{__game.S.q=0;__game.S.cine=0;__game.S.fog=0;__game.S.blur=0;__game.S.refl=0;__game.tab('set');[...document.querySelectorAll('#list .chip')].find(b=>b.textContent.includes('خفيفة'))?.click();document.querySelectorAll('#oBtns button')[1]?.click();window.__n=0;const f=()=>{__n++;requestAnimationFrame(f)};f()})()")
+print(p.ev("(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info');return [g.getParameter(e.UNMASKED_RENDERER_WEBGL),!!g.getExtension('EXT_color_buffer_float'),!!g.getExtension('EXT_color_buffer_half_float'),!!g.getExtension('OES_texture_float_linear'),g.getParameter(g.MAX_SAMPLES)]})()"))
+for i in range(3):time.sleep(45);shot(f'8_look{i}');print('frames',p.ev('__n'))
+print(p.ev("(async()=>{const c=await import('./core.js'),g=await import('./gfx.js'),R=c.renderer,gl=R.getContext();const o={};for(const k of['sceneRT','cloudRT','compRT','bloomA','ssrRT'])if(g[k]){R.setRenderTarget(g[k]);o[k]=gl.checkFramebufferStatus(gl.FRAMEBUFFER)}R.setRenderTarget(null);o.err=gl.getError();o.cam=c.camera.position.toArray().map(v=>v|0);o.plane=__game.player.obj.position.toArray().map(v=>v|0);o.bad=R.info.programs.filter(q=>q.diagnostics&&!q.diagnostics.runnable).map(q=>q.name+': '+(q.diagnostics.fragmentShader.log||q.diagnostics.vertexShader.log||q.diagnostics.programLog).slice(0,400));o.calls=R.info.render.calls;o.n=R.info.programs.length;return JSON.stringify(o)})()"))
+print('\n'.join([l[-330:] for l in sh('logcat','-d').splitlines() if 'CONSOLE' in l or 'cr_' in l and ' E ' in l][:25]))

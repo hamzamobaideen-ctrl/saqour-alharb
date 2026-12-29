@@ -37,10 +37,10 @@ jobs:
           export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           yes | sdkmanager --install emulator "system-images;android-35;google_apis;x86_64" > /dev/null
           echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_6 --force; avdmanager list avd
-          emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/res/emulator.txt 2>&1 &
+          emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${GPU:-swangle_indirect} -memory 4096 -cores 4 > /tmp/res/emulator.txt 2>&1 &
           timeout 300 adb wait-for-device; timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           pip install -q websocket-client
-          timeout 900 python3 -u test/emu.py app/build/outputs/apk/debug/app-debug.apk /tmp/res 2>&1 | tee /tmp/res/test.txt
+          timeout 600 python3 -u ${TEST:-test/look.py} app/build/outputs/apk/debug/app-debug.apk /tmp/res 2>&1 | tee /tmp/res/test.txt
       - name: Hand the results over
         if: always()
         run: |
