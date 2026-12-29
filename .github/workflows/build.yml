@@ -1,0 +1,49 @@
+name: android
+on:
+  push: { branches: [android] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: The game's files (main branch)
+        uses: actions/checkout@v4
+        with: { ref: main, path: web/site }
+      - run: rm -rf web/site/.git web/site/.github web/site/README.md web/site/sw.js web/site/delete.html web/site/privacy.html web/site/.nojekyll && du -sh web/site
+      - name: Build
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          curl -sSfL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          echo "$(curl -sSfL https://services.gradle.org/distributions/gradle-8.14.3-bin.zip.sha256)  /tmp/g.zip" | sha256sum -c
+          unzip -q /tmp/g.zip -d /tmp
+          /tmp/gradle-8.14.3/bin/gradle --no-daemon -q assembleDebug assembleRelease bundleRelease lintRelease
+          mkdir -p /tmp/res
+          cp app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab app/build/reports/lint-results-release.txt /tmp/res/ 2>/dev/null || true
+          B=$(ls -d $ANDROID_HOME/build-tools/36* | tail -1); cp $B/lib/apksigner.jar /tmp/res/
+          $B/aapt2 dump badging app/build/outputs/apk/release/*.apk > /tmp/res/badging.txt
+          $B/zipalign -c -v 4 app/build/outputs/apk/release/*.apk | tail -1 >> /tmp/res/badging.txt
+          curl -sSfL -o /tmp/bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar /tmp/bt.jar validate --bundle=app/build/outputs/bundle/release/app-release.aab > /tmp/res/bundle.txt && echo valid >> /tmp/res/bundle.txt
+          ls -la /tmp/res
+      - name: Try it on a phone emulator
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          yes | sdkmanager --install emulator "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_6 --force
+          emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/res/emulator.txt 2>&1 &
+          adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          pip install -q websocket-client
+          python3 test/emu.py app/build/outputs/apk/debug/app-debug.apk /tmp/res 2>&1 | tee /tmp/res/test.txt
+      - name: Hand the results over
+        if: always()
+        run: |
+          cd /tmp/res && git init -q -b android-build && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" android-build

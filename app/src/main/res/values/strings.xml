@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">صقور الحرب</string>
+    <string name="press_again">اكبس رجوع كمان مرة عشان تطلع</string>
+    <string name="copied">انتسخ</string>
+    <string name="old_webview">تلفونك بده تحديث لبرنامج Android System WebView من المتجر عشان تشتغل اللعبة</string>
+    <string name="update">حدّثه</string>
+</resources>

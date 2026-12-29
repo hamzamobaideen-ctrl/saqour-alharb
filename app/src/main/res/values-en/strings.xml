@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Saqour Alharb</string>
+    <string name="press_again">Press back again to leave</string>
+    <string name="copied">Copied</string>
+    <string name="old_webview">The game needs a newer Android System WebView. Please update it from the store</string>
+    <string name="update">Update</string>
+</resources>
