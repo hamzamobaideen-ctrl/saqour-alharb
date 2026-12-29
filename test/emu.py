@@ -11,7 +11,7 @@ class Page:
                 sh('forward','tcp:9333',f'localabstract:webview_devtools_remote_{pid.split()[0]}')
                 try:
                     L=json.load(urllib.request.urlopen('http://127.0.0.1:9333/json',timeout=5));L=[p for p in L if p['type']=='page']
-                    if L:s.w=websocket.create_connection(L[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=120);s.n=0;return
+                    if L:s.w=websocket.create_connection(L[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=240);s.n=0;return
                 except Exception as e:s.e=e
             time.sleep(2)
         raise SystemExit('no page: %r'%getattr(s,'e',None))
@@ -32,7 +32,8 @@ READY="!!document.getElementById('go')&&document.getElementById('go').textConten
 print('webview',re.findall(r'versionName=(\S+)',sh('shell','dumpsys','package','com.google.android.webview'))[:1])
 print(sh('install','-r',APK,t=300).strip())
 sh('shell','settings','put','system','screen_off_timeout','1800000');sh('shell','settings','put','secure','immersive_mode_confirmations','confirmed')
-sh('shell','svc','wifi','disable');sh('shell','svc','data','disable');time.sleep(4)
+sh('shell','cmd','connectivity','airplane-mode','enable');time.sleep(6)
+print('network',repr(sh('shell','ping','-c1','-W2','8.8.8.8').strip()[-60:]))
 sh('logcat','-c');p=launch()
 print('OFFLINE first open: ready after',p.until(READY),'s; online?',p.ev('navigator.onLine'))
 print(p.ev("[location.href,innerWidth,innerHeight,devicePixelRatio,document.fullscreenElement===null,getComputedStyle(document.body).paddingTop]"))
@@ -45,18 +46,23 @@ print('clipboard',p.ev("(async()=>{await navigator.clipboard.writeText('AAAA-222
 p.ev("document.querySelectorAll('.tab,[role=tab]')[0]?.click()");p.ev("document.getElementById('go').click()");time.sleep(12);shot('3_flight')
 print('flying',p.ev("[document.getElementById('hangar').hidden,document.getElementById('pad').hidden]"))
 sh('shell','input','keyevent','4');time.sleep(4);print('back pauses',p.ev("[document.getElementById('over').hidden,document.getElementById('oTitle').textContent]"));shot('4_pause')
-sh('shell','input','keyevent','3');time.sleep(4);print('hidden at home',p.ev('document.hidden'));p.w.close()
+p.ev("document.getElementById('oBtns').querySelector('button').click()");time.sleep(3);print('resumed',p.ev("document.getElementById('over').hidden"))
+p.ev("__game.noDraw=true");sh('shell','input','keyevent','3')
+for i in range(6):
+    time.sleep(3);top=re.findall(r'ResumedActivity.*?u0 (\S+)',sh('shell','dumpsys','activity','activities'))[:1];h=p.ev('document.hidden');print('home',i,top,'hidden',h,'paused',p.ev("!document.getElementById('over').hidden"))
+    if h:break
+p.w.close()
 sh('shell','am','force-stop',PKG)
-sh('shell','svc','wifi','enable');sh('shell','svc','data','enable')
+sh('shell','cmd','connectivity','airplane-mode','disable')
 for _ in range(40):
     if '1 received' in sh('shell','ping','-c1','-W2','8.8.8.8'):break
     time.sleep(2)
 p=launch();print('ONLINE open: ready after',p.until(READY),'s; online?',p.ev('navigator.onLine'))
-code=p.ev("localStorage['falcon-acct']");print('same account kept',bool(code),'overlay',p.ev("!document.getElementById('over').hidden"))
+p.ev('__game.noDraw=true');code=p.ev("localStorage['falcon-acct']");print('same account kept',bool(code),'overlay',p.ev("!document.getElementById('over').hidden"))
 print('service worker',p.until("(async()=>{const r=await navigator.serviceWorker.getRegistration();return !!(r&&r.active)})()",240))
 time.sleep(5);print('caches',p.ev("(async()=>{const o={};for(const k of await caches.keys())o[k]=(await (await caches.open(k)).keys()).length;return o})()"));p.w.close()
 sh('shell','am','force-stop',PKG);time.sleep(2);p=launch();print('THIRD open: ready after',p.until(READY),'s; run by the service worker',p.ev('!!navigator.serviceWorker.controller'),'same code',p.ev("JSON.parse(localStorage['falcon-acct']).code")==json.loads(code)['code'])
-print('account',p.ev("(async()=>{const a=await import('./acct.js');await new Promise(r=>setTimeout(r,4000));return a.acct.state})()"));shot('5_third')
+p.ev('__game.noDraw=true');print('account',p.ev("(async()=>{const a=await import('./acct.js');await new Promise(r=>setTimeout(r,4000));return a.acct.state})()"));shot('5_third')
 print('test account removed',p.ev("(async()=>{const a=await import('./acct.js');return a.dropAcct()})()"))
 sh('shell','input','keyevent','4');time.sleep(1);sh('shell','input','keyevent','4');time.sleep(3);print('left with back twice',PKG not in sh('shell','dumpsys','activity','activities').split('ResumedActivity')[1][:200])
 print('crashes',[l for l in sh('logcat','-d').splitlines() if 'FATAL' in l or 'Fatal signal' in l][:5])
