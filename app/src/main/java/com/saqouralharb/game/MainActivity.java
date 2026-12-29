@@ -28,9 +28,6 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.IOException;
-import java.util.concurrent.Callable;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 
 /**
  * The game in a full-screen web view. Its files ship inside the app, so it opens at once and without a network. They are
@@ -158,28 +155,20 @@ public class MainActivity extends Activity {
 
     /** What the page may ask of the phone: the clipboard (account code, room link) and the share sheet. */
     private class Phone {
+        private final ClipboardManager clips = getSystemService(ClipboardManager.class);
+
         @JavascriptInterface
         public void copy(String t) {
-            runOnUiThread(() -> {
-                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), t));
-                if (Build.VERSION.SDK_INT < 33) Toast.makeText(MainActivity.this, R.string.copied, Toast.LENGTH_SHORT).show();
-            });
+            clips.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), t));
+            if (Build.VERSION.SDK_INT < 33)
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, R.string.copied, Toast.LENGTH_SHORT).show());
         }
 
         @JavascriptInterface
         public String paste() {
-            Callable<String> read = () -> {
-                ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip();
-                CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).coerceToText(MainActivity.this);
-                return t == null ? "" : t.subSequence(0, Math.min(t.length(), 200)).toString();
-            };
-            FutureTask<String> f = new FutureTask<>(read);
-            runOnUiThread(f);
-            try {
-                return f.get(2, TimeUnit.SECONDS);
-            } catch (Exception e) {
-                return "";
-            }
+            ClipData c = clips.getPrimaryClip();
+            CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).getText();
+            return t == null ? "" : t.subSequence(0, Math.min(t.length(), 200)).toString();
         }
 
         @JavascriptInterface
@@ -195,10 +184,10 @@ public class MainActivity extends Activity {
             finish();
             return;
         }
+        long now = SystemClock.elapsedRealtime();
         web.evaluateJavascript("globalThis.falconBack?falconBack():0", r -> {
             if ("1".equals(r)) return;
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastBack < 2500) {
+            if (lastBack > 0 && now - lastBack < 3000) {
                 finish();
                 return;
             }
