@@ -24,3 +24,5 @@ export async function openAcct(c,save,fn){cfg=c;S=save;after=fn;let had=false;tr
   push();globalThis.addEventListener('pagehide',()=>{if(dirty){busy=false;push({keepalive:true})}});globalThis.addEventListener('online',()=>{if(dirty)push()})}
 /* bring an account here by its code */
 export async function useCode(v){const code=tidyCode(v);if(code.length!==16)return'short';if(code===acct.code)return'same';if(dirty)await push();let r;try{r=await rpc('falcon_load',{p_code:code})}catch(e){return'net'}if(!r)return'none';acct.code=code;rev=r.rev;merge(r.data,true);keep();acct.state='ok';dirty=false;after();return'ok'}
+/* remove the account from the server; the caller then clears the device */
+export async function dropAcct(){clearTimeout(timer);timer=0;for(let i=0;busy&&i<60;i++)await new Promise(r=>setTimeout(r,100));dirty=false;const was=acct.on;acct.on=false;try{await rpc('falcon_delete',{p_code:acct.code})}catch(e){acct.on=was;return false}try{localStorage.removeItem(KEY)}catch(e){}return true}

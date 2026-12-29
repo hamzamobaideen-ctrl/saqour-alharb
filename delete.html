@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>حذف حساب صقور الحرب</title><link rel="icon" href="./icon-192.png"><style>*{box-sizing:border-box}body{margin:0;background:#0a0f18;color:#e8edf5;font:17px/1.85 system-ui,"Segoe UI",Tahoma,sans-serif}main{max-width:720px;margin:auto;padding:28px 20px 60px}h1{font-size:1.7rem;line-height:1.35;margin:.2em 0 .1em}h2{font-size:1.15rem;color:#ffc766;margin:1.8em 0 .3em}p,ul{margin:.4em 0}ul{padding-inline-start:22px}a{color:#8cc8ff}small{color:#a9b5c6}hr{border:0;border-top:1px solid #263246;margin:44px 0}[dir=ltr]{text-align:left}input,button{font:inherit;width:100%;padding:13px 14px;border-radius:10px;border:1px solid #3a4960;background:#121a28;color:#fff}input{letter-spacing:.06em;margin:10px 0}button{background:#b3261e;border-color:#b3261e;font-weight:700;cursor:pointer}button:disabled{opacity:.55}#out{min-height:2em;margin-top:12px;font-weight:600}:focus-visible{outline:3px solid #ffc766;outline-offset:2px}</style></head><body><main>
+<h1>حذف حساب صقور الحرب</h1>
+<p>أسهل طريقة من داخل اللعبة: الإعدادات ← حسابك ← «احذف حسابي نهائياً».</p>
+<p>إذا اللعبة مش عندك، اكتب كود حسابك هون. بينحذف فوراً: الاسم، التوكن، الرتبة، والطيارات. ما في رجعة بعدها.</p>
+<label for="c">كود الحساب · Account code</label><input id="c" dir="ltr" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX">
+<button id="b">احذف الحساب نهائياً · Delete account</button><p id="out" role="status"></p>
+<p><small>إذا نفس الحساب مفتوح على جهاز ثاني، احذفه من داخل اللعبة هناك، لأنه الجهاز بيرجع يحفظه.</small></p>
+<hr><div dir="ltr" lang="en"><h2>Delete your Saqour Alharb account</h2><p>The easiest way is in the game: Settings → your account → “Delete my account for good”. If you no longer have the game, type your account code above. Your nickname, tokens, rank and aircraft are erased from the server at once, and nothing is kept. If the same account is still open on another device, delete it inside the game there, because that device would save it again.</p>
+<p><a href="./privacy.html#en">Privacy policy</a></p></div>
+<script>
+const b=document.getElementById('b'),c=document.getElementById('c'),o=document.getElementById('out');let sure=false;
+const tidy=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/[0O]/g,'Q').replace(/[1I]/g,'L');
+c.oninput=()=>{sure=false;b.textContent='احذف الحساب نهائياً · Delete account'};
+b.onclick=async()=>{const k=tidy(c.value);if(k.length!==16){o.textContent='الكود لازم يكون 16 حرف ورقم · The code has 16 characters';return}
+  if(!sure){sure=true;b.textContent='متأكد؟ اكبس كمان مرة · Press again to confirm';return}
+  b.disabled=true;o.textContent='…';try{const r=await fetch('https://sxpvxehhkibknioxycov.supabase.co/rest/v1/rpc/falcon_delete',{method:'POST',headers:{apikey:'sb_publishable_99JkwO-_FLjt2a93Ck3iOQ_YOnhKe2J','content-type':'application/json'},body:JSON.stringify({p_code:k})});if(!r.ok)throw 0;const d=await r.json();
+    o.textContent=d.deleted?'انحذف الحساب نهائياً · Account deleted':'ما في حساب بهالكود · No account with this code'}catch(e){o.textContent='ما في اتصال، جرّب كمان مرة · No connection, try again'}
+  b.disabled=false;sure=false;b.textContent='احذف الحساب نهائياً · Delete account'};
+</script>
+</main></body></html>

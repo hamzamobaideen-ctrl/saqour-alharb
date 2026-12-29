@@ -17,8 +17,13 @@ import {blocked,streets,closeStreets} from './world.js';
 import {HELIS,buildHeli,spinHeli,HS} from './helis.js';
 import {buildFleet} from './cars.js';
 import {MODES,net,num,cleanName,connect,rooms,online as here,newId,enter,leave,SITE,quick,inviteLink,readInvite} from './net.js';
-import {acct,touchAcct,openAcct,useCode,showCode} from './acct.js';
+import {acct,touchAcct,openAcct,useCode,showCode,dropAcct} from './acct.js';
 import {callsign,loadPack} from './callsigns.js';
+
+/* inside the Android app the page has no clipboard or share sheet of its own, so the app lends its own */
+const APP=globalThis.FalconApp||null;
+if(APP)try{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{APP.copy(String(t))},readText:async()=>APP.paste()||''}});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async d=>{APP.share([d.text,d.url].filter(Boolean).join('\n'))}})}catch(e){}
 
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
 /* soft shadows with contact hardening (PCSS): sharp where a caster touches, softer with distance */
@@ -549,9 +554,13 @@ function netList(){const st=$('netSt'),L=$('rooms');if(!st||!L)return;st.textCon
 const netTab=()=>{const off=net.state==='none',b=document.querySelector('#tabs [data-tab="net"]');if(b)b.hidden=off;if(off&&tab==='net'&&state==='hangar')__game.tab('mission')};
 let netSig='';connect(()=>{netTab();if(state==='hangar'&&tab==='net'){const sig=net.state+here()+JSON.stringify(rooms(MAPS));if(sig===netSig&&$('rooms')?.childNodes.length)return;netSig=sig;netList();netGo()}});
 
+/* the back button of the Android app: closes what is open, pauses a flight, and only leaves from the hangar */
+let backTo=0;
+function appBack(){if(!$('over').hidden){$('oBtns').querySelectorAll('button')[backTo]?.click();return 1}if(state!=='hangar'){pause();return 1}return 0}
+if(APP)globalThis.falconBack=appBack;
 /* ── as an app on the phone ── Android offers its own install sheet; on an iPhone the way is Share → Add to Home Screen.
    An iPhone gives the installed app a storage of its own, so the account code is copied first and the app asks for it when it opens. */
-const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+const standalone=()=>!!APP||navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;let installAsk=null;
 async function installApp(){if(installAsk){const e=installAsk;installAsk=null;e.prompt();try{await e.userChoice}catch(x){}if(state==='hangar')renderMenu();return}
   let copied=false;try{await navigator.clipboard.writeText(showCode());copied=true}catch(e){}
@@ -559,7 +568,7 @@ async function installApp(){if(installAsk){const e=installAsk;installAsk=null;e.
   for(const t of isIOS?['اكبس زر المشاركة تبع المتصفح (مربع فيه سهم لفوق). إذا ما شفته، اكبس النقاط الثلاث أول','اختار «إضافة إلى الشاشة الرئيسية»، وبعدها «إضافة»',copied?'افتح اللعبة من الأيقونة، واكبس «رجّع حسابي». كود حسابك نسخناه إلك':'افتح اللعبة من الأيقونة، واكتب كود حسابك من الإعدادات']:['افتح قائمة المتصفح (النقاط الثلاث)','اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'])ol.append(el('li','',t));b.append(ol)}
 const installBtn=()=>{const b=el('button','chip app','📲 نزّلها تطبيق');b.onclick=installApp;return b};
 /* first opening of the installed app on an iPhone */
-function welcomeApp(){overlay('أهلاً بصقور الحرب','إذا إلك حساب من المتصفح، رجّعه هسه عشان توكناتك وطياراتك',[['رجّع حسابي',async()=>{let r='short';try{r=await useCode(await navigator.clipboard.readText())}catch(e){}if(r==='ok'){say('رجع حسابك',2);return}tab='set';renderMenu();$('ain')?.scrollIntoView({block:'center'})},true],['أنا جديد، ابدأ',()=>{}]])}
+function welcomeApp(){overlay('أهلاً بصقور الحرب','إذا إلك حساب من المتصفح، رجّعه هسه عشان توكناتك وطياراتك',[['رجّع حسابي',async()=>{let r='short';try{r=await useCode(await navigator.clipboard.readText())}catch(e){}if(r==='ok'){say('رجع حسابك',2);return}tab='set';renderMenu();$('ain')?.scrollIntoView({block:'center'})},true],['أنا جديد، ابدأ',()=>{}]]);backTo=1}
 if(SITE){addEventListener('beforeinstallprompt',e=>{e.preventDefault();installAsk=e;if(state==='hangar'&&tab==='net')renderMenu()});addEventListener('appinstalled',()=>{installAsk=null;if(state==='hangar')renderMenu()});
   /* the files are kept on the phone; a new version is fetched quietly and swapped in from the hangar, never mid-flight */
   if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('./sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});let due=false;const swap=()=>{if(due&&state==='hangar'&&!document.activeElement?.matches?.('input'))location.reload()};navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;due=true;swap();setInterval(swap,3000)})}}
@@ -569,7 +578,9 @@ function acctPanel(box){const p=el('p','help'),c=el('p','help'),n=el('b');box.ap
   c.dataset.keep='';c.id='acode';c.textContent=showCode();const cp=el('button','chip','انسخ كود حسابك');cp.onclick=async()=>{try{await navigator.clipboard.writeText(showCode());cp.textContent='انتسخ ✓'}catch(e){prompt(tr('انسخ كود حسابك'),showCode())}};
   const f=el('input');f.id='ain';f.maxLength=24;f.autocomplete='off';f.autocapitalize='characters';f.spellcheck=false;f.placeholder='XXXX-XXXX-XXXX-XXXX';f.dir='ltr';f.setAttribute('aria-label',tr('كود حساب ثاني'));f.onkeydown=e=>e.stopPropagation();f.onkeyup=e=>e.stopPropagation();
   const b=el('button','chip','رجّع حسابي'),m=el('p','help');b.onclick=async()=>{b.disabled=true;const r=await useCode(f.value);b.disabled=false;if(r==='ok'){renderMenu();return}m.textContent={short:'الكود لازم يكون 16 حرف ورقم',same:'هاد هو حسابك الحالي',net:'ما في اتصال، جرّب كمان مرة',none:'ما في حساب بهالكود'}[r]};
-  if(!standalone())box.append(installBtn());box.append(p,c,cp,el('p','help','هاد الكود هو حسابك: اللي معه الكود بيقدر يفتحه، فلا تعطيه لحدا. احفظه عندك، واكتبه على أي تلفون ثاني عشان ترجع توكناتك وطياراتك.'),f,b,m)}
+  if(!standalone())box.append(installBtn());box.append(p,c,cp,el('p','help','هاد الكود هو حسابك: اللي معه الكود بيقدر يفتحه، فلا تعطيه لحدا. احفظه عندك، واكتبه على أي تلفون ثاني عشان ترجع توكناتك وطياراتك.'),f,b,m);
+  const x=el('button','chip','احذف حسابي نهائياً');x.style.marginTop='10px';x.onclick=askDrop;const pv=el('a','help','سياسة الخصوصية');pv.href='./privacy.html';pv.target='_blank';pv.rel='noopener';pv.style.cssText='display:block;color:inherit;margin-top:10px';box.append(x,pv)}
+function askDrop(note=''){overlay('احذف حسابي نهائياً',note||'بتروح توكناتك وطياراتك ورتبتك من السيرفر ومن هالجهاز، وما في رجعة',[['لا، خليه',()=>{},true],['احذف نهائياً',async()=>{if(!await dropAcct()){askDrop('ما في اتصال، جرّب كمان مرة');return}try{localStorage.removeItem('horizon-save');localStorage.removeItem('horizon-best')}catch(e){}location.reload()}]])}
 if(SITE){openAcct(SITE,S,()=>{for(const k of['owned','aaOwned','heliOwned'])S[k]=S[k].filter(x=>k==='owned'?PLANES[x]:k==='aaOwned'?AA_SYSTEMS[x]:HELIS[x]);if(!S.owned.length)S.owned=['falcon'];if(!S.aaOwned.length)S.aaOwned=['mobile'];if(!S.heliOwned.length)S.heliOwned=['apache'];
   if(!PLANES[S.plane]||!has(S.plane))S.plane='falcon';if(!LIVERIES[S.liv])S.liv='jo';if(!hasAA(S.aaSys))S.aaSys='mobile';if(!hasHeli(S.heli))S.heli='apache';S.nick=cleanName(S.nick);try{localStorage.setItem('horizon-save',JSON.stringify(S))}catch(e){}if(state==='hangar'){previewPlane=S.plane;makePlayer();havePrev=false;renderMenu()}})}
 
@@ -1135,7 +1146,7 @@ function renderMenu(){
   else if(!flying()&&!has(previewPlane)){go.textContent=`اشترِ «${p.name}» بـ ${p.price} ◉`;go.disabled=S.tokens<p.price;$('sum').textContent=S.tokens<p.price?`ناقصك ${p.price-S.tokens} توكن، الصاروخ بيعطيك 1 والمدفع 5`:'معك توكنات كفاية'}
   else{go.textContent='انطلق';go.disabled=false;$('sum').textContent=`${mission().name} · ${aa()?sys().name:craft().name} · ${base().name}`}}
 function toHangar(){if(online)netEnd();stopCine(false);timeK=1;radioReset();state='hangar';previewAA=null;previewHeli=null;clearWorld();previewPlane=S.plane;makePlayer();$('over').hidden=true;$('pad').hidden=true;$('hangar').hidden=false;frameCamera();renderMenu();havePrev=false}
-function overlay(title,msg,btns,stats=''){clearInput();$('over').style.backgroundImage=`linear-gradient(rgba(5,10,18,.45),rgba(5,10,18,.7)),url(img/r${String(Math.random()*PHOTO_N|0).padStart(3,'0')}.jpg)`;$('radio').hidden=true;$('oStats').innerHTML=stats;$('oTitle').textContent=title;$('oMsg').textContent=msg;const r=$('oBtns');r.innerHTML='';
+function overlay(title,msg,btns,stats=''){backTo=0;clearInput();$('over').style.backgroundImage=`linear-gradient(rgba(5,10,18,.45),rgba(5,10,18,.7)),url(img/r${String(Math.random()*PHOTO_N|0).padStart(3,'0')}.jpg)`;$('radio').hidden=true;$('oStats').innerHTML=stats;$('oTitle').textContent=title;$('oMsg').textContent=msg;const r=$('oBtns');r.innerHTML='';
   for(const[label,fn,main]of btns){const b=el('button',main?'big':'chip',label);b.onclick=()=>{$('over').hidden=true;fn()};r.append(b)}$('over').hidden=false}
 function pause(){if(online){netPause();return}if(state!=='play')return;state='paused';sfx.suspend();overlay('إيقاف مؤقت',mission().name,[['كمّل',()=>{sfx.init();state='play'},true],['ابدأ من جديد',()=>{sfx.init();startMission()}],['للحظيرة',()=>{sfx.init();toHangar()}]])}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();sfx.suspend()}});
@@ -1158,6 +1169,6 @@ setTimeout(async()=>{
   cloudMat.uniforms.tNoise.value=noise3D();
   setMap(S.map);makePlayer();applyQuality();applyTime();updateTerrain(player.obj.position,1e9,Q);renderMenu();$('boot').hidden=true;
   window.__game={get online(){return online},net,netJoin,netCreate,netHud:()=>drawHUD(),get convoy(){return convoy},get heli(){return heli},car,aim(y,p){aimYaw=y;aimPitch=p;car.aimT=0},useLang,missing,applyTime,startMove,get man(){return mano},look,clip,grass,get cine(){return cine},get timeK(){return timeK},get mano(){return mano},stopCine,kill,finish,explode,get cleared(){return cleared},setThrottle:v=>setThrottle(v),toggleGear,get escort(){return escort},h:(x,z)=>groundAt(x,z),trees:allTrees,set noDraw(v){noDraw=v},wind,player,sand,get wrecks(){return wrecks},get allies(){return allies},get turret(){return turret},get bullets(){return bullets},toggleView,step,start,startMission,stop(){running=false},input,keys,S,setMap,park,renderMenu,kill,applyTime,makePlayer,toHangar,get s(){return{state,enemies,player,score,missiles,progress,earned,airTime,rings}},tab(t){tab=t;renderMenu()}};
-  if(SITE&&acct.fresh&&isIOS&&standalone())welcomeApp();
+  if(SITE&&acct.fresh&&(APP||isIOS&&standalone()))welcomeApp();
   requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop)});
 },80);

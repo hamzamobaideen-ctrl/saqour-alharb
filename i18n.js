@@ -396,6 +396,11 @@ const D={"طور الأدمن":["admin mode","modo admin"],"كل الطيارا�
 "رجع حسابك":["Your account is back", "Tu cuenta ha vuelto"],
 "أنا جديد، ابدأ":["I am new, start", "Soy nuevo, empezar"],
 "إنت":["You", "Tú"],
+"احذف حسابي نهائياً":["Delete my account for good", "Eliminar mi cuenta para siempre"],
+"بتروح توكناتك وطياراتك ورتبتك من السيرفر ومن هالجهاز، وما في رجعة":["Your tokens, aircraft and rank are erased from the server and from this device. This cannot be undone", "Tus fichas, aviones y rango se borran del servidor y de este dispositivo. No se puede deshacer"],
+"لا، خليه":["No, keep it", "No, conservarla"],
+"احذف نهائياً":["Delete for good", "Eliminar para siempre"],
+"سياسة الخصوصية":["Privacy policy", "Política de privacidad"],
 "تمويه رقمي أزرق":["Blue digital camo","Camuflaje digital azul"]};
 export const LANGS={ar:'العربية',en:'English',es:'Español'};
 let lang='ar',ix=0;const memo=new Map(),AR=/[\u0621-\u0652]/,L='[\\u0621-\\u0652]';
