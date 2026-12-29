@@ -1,0 +1,33 @@
+packages ['package:com.google.android.overlay.googlewebview', 'package:com.google.android.webview', 'package:com.android.chrome']
+Performing Streamed Install
+Success
+['Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))', True, True, True, 4]
+frames 36
+frames 68
+frames 100
+{"sceneRT":36053,"cloudRT":36053,"compRT":36053,"bloomA":36053,"ssrRT":36053,"err":0,"cam":[10,47,924],"plane":[0,41,950],"bad":[],"calls":1,"n":71}
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: Exception in upload method
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: com.google.android.apps.gsa.shared.n.d: Error code: 262182
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.android.apps.gsa.shared.w.bg.d(PG:41)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.android.libraries.gsa.c.a.am.d(PG:10)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.android.libraries.gsa.c.a.bl.b(PG:39)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.android.libraries.gsa.c.a.e.a(PG:18)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.android.libraries.gsa.c.a.a.run(PG:13)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.i(PG:1)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.l(PG:95)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.cancel(PG:52)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.m(PG:17)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.j.fC(PG:3)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.l(PG:30)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.cancel(PG:52)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.m(PG:17)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.j.fC(PG:3)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.l(PG:30)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.cancel(PG:52)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.m(PG:17)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.j.fC(PG:3)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.l(PG:30)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.cancel(PG:52)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.d.m(PG:17)
+12-29 15:45:58.768  1699  2025 E cr_CronetUrlRequestContext: 	at com.google.common.util.concurrent.j.fC(PG:3)
