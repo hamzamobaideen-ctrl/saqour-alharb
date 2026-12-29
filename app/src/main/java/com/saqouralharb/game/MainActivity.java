@@ -1,5 +1,6 @@
 package com.saqouralharb.game;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -51,6 +52,7 @@ public class MainActivity extends Activity {
         open();
     }
 
+    @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     private void open() {
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(10, 15, 24));
@@ -58,7 +60,7 @@ public class MainActivity extends Activity {
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> true);
         WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
+        s.setJavaScriptEnabled(true); // only the game itself is ever loaded here
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
@@ -205,7 +207,9 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Android 12 and older; newer ones use the callback registered in onCreate. */
     @Override
+    @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         back();
